@@ -168,14 +168,49 @@ describe('Testing Hook: useCioPlpProvider', () => {
       expect(result.current.urlHelpers.setUrl).toBe(setUrlWithPushState);
     });
 
-    test('Should let a custom urlHelpers.setUrl override the flag', () => {
-      const customSetUrl = jest.fn();
-      const { result } = renderProvider({
-        enableSpaNavigation: true,
-        urlHelpers: { setUrl: customSetUrl },
+    describe('When combined with a custom urlHelpers.setUrl', () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+
+      afterEach(() => {
+        process.env.NODE_ENV = originalNodeEnv;
       });
 
-      expect(result.current.urlHelpers.setUrl).toBe(customSetUrl);
+      test('Should throw in development', () => {
+        process.env.NODE_ENV = 'development';
+        const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(() =>
+          renderProvider({ enableSpaNavigation: true, urlHelpers: { setUrl: jest.fn() } }),
+        ).toThrow(/enableSpaNavigation cannot be used together with a custom urlHelpers.setUrl/);
+
+        consoleErrorSpy.mockRestore();
+      });
+
+      test('Should not throw outside development and use the custom setUrl', () => {
+        process.env.NODE_ENV = 'production';
+        const customSetUrl = jest.fn();
+        const { result } = renderProvider({
+          enableSpaNavigation: true,
+          urlHelpers: { setUrl: customSetUrl },
+        });
+
+        expect(result.current.urlHelpers.setUrl).toBe(customSetUrl);
+      });
+    });
+
+    test('Should not throw in development when a custom urlHelpers omits setUrl', () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      const customGetUrl = jest.fn();
+
+      const { result } = renderProvider({
+        enableSpaNavigation: true,
+        urlHelpers: { getUrl: customGetUrl },
+      });
+
+      expect(result.current.urlHelpers.setUrl).toBe(setUrlWithPushState);
+      expect(result.current.urlHelpers.getUrl).toBe(customGetUrl);
+      process.env.NODE_ENV = originalNodeEnv;
     });
 
     test('Should let Shopify defaults override the flag-selected setUrl', () => {

@@ -373,6 +373,10 @@ export interface CioPlpProviderProps {
   itemFieldGetters?: Partial<ItemFieldGetters>;
   renderOverrides?: Partial<RenderOverrides>;
   urlHelpers?: Partial<UrlHelpers>;
+  /**
+   * Updates the URL with history.pushState instead of a full page navigation, and re-renders the grid on URL changes.
+   * Do not combine with a custom `urlHelpers.setUrl`; this throws in development.
+   */
   enableSpaNavigation?: boolean;
   initialSearchResponse?: SearchResponse;
   initialBrowseResponse?: GetBrowseResultsResponse;
