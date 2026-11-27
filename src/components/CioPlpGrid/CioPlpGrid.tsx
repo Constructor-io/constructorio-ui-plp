@@ -3,6 +3,7 @@ import {
   GetBrowseResultsResponse,
   SearchResponse,
 } from '@constructor-io/constructorio-client-javascript/lib/types';
+import { Spinner } from '@constructor-io/constructorio-ui-components';
 import ProductCard from '../ProductCard';
 import Filters from '../Filters';
 import Groups, { GroupsProps } from '../Groups';
@@ -11,7 +12,6 @@ import MobileModal from '../MobileModal';
 import Sort from '../Sort';
 import Pagination from '../Pagination';
 import ZeroResults from './ZeroResults/ZeroResults';
-import Spinner from '../Spinner';
 import LiveRegion from '../LiveRegion';
 import AnnouncementContext from '../LiveRegion/AnnouncementContext';
 import { RequestStatus } from './reducer';
@@ -106,6 +106,7 @@ export default function CioPlpGrid(props: CioPlpGridWithRenderProps) {
   const {
     callbacks: { onRedirect = (redirectUrl) => window.location.replace(redirectUrl) },
     translations,
+    componentOverrides,
   } = useCioPlpContext();
 
   const announcement = useResultsAnnouncement({ status, data, translations });
@@ -161,7 +162,19 @@ export default function CioPlpGrid(props: CioPlpGridWithRenderProps) {
         children(plpData)
       ) : (
         <>
-          {status === RequestStatus.FETCHING && (spinner || <Spinner />)}
+          {status === RequestStatus.FETCHING &&
+            (spinner || (
+              <div className='cio-plp-loading'>
+                {/* Hidden from assistive tech: LiveRegion already announces loading, and the
+                    spinner's own role='status' would be a second, untranslated announcement */}
+                <Spinner
+                  aria-hidden='true'
+                  size='lg'
+                  data-testid='cio-spinner'
+                  componentOverrides={componentOverrides?.spinner}
+                />
+              </div>
+            ))}
           {/* Previous results stay mounted while fetching so keyboard focus isn't lost */}
           {data && (
             <>
