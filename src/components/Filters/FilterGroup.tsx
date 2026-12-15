@@ -52,8 +52,6 @@ export interface FilterGroupProps extends IncludeComponentOverrides<FilterGroupO
    * against `perFacetConfigs` by `useFilter`, which defaults it to `true`.
    */
   defaultHierarchyCollapsed?: boolean;
-  /** Namespace for option DOM ids, so the same facet can render more than once per page. */
-  idPrefix?: string;
 }
 
 export default function FilterGroup(props: FilterGroupProps) {
@@ -72,7 +70,6 @@ export default function FilterGroup(props: FilterGroupProps) {
     perFacetConfigs,
     hierarchyCollapsible,
     defaultHierarchyCollapsed,
-    idPrefix,
     componentOverrides: componentOverridesProp,
   } = props;
   const context = useCioPlpContext();
@@ -126,7 +123,6 @@ export default function FilterGroup(props: FilterGroupProps) {
               checkboxPosition={checkboxPosition}
               hierarchyCollapsible={hierarchyCollapsible}
               defaultHierarchyCollapsed={defaultHierarchyCollapsed}
-              idPrefix={idPrefix}
               filterOptionOverride={componentOverrides?.optionsList?.filterOption}
             />
           </RenderPropsWrapper>

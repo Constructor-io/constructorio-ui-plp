@@ -587,7 +587,7 @@ export type FilterGroupOverrides = ComponentOverrideProps<FilterGroupRenderProps
      *   option.optionValue === 'Blue' ? { reactNode: () => <li>Blue!</li> } : undefined
      * ```
      *
-     * The function receives the option as a `FilterOptionData` (`id`, `optionValue`,
+     * The function receives the option as a `FilterOptionData` (`optionValue`,
      * `displayValue`, `displayCountValue`, `isChecked`, nested `options`), not as a
      * `PlpFacetOption`. A `reactNode` render function receives `props.children` — the option's
      * nested list — so re-emit `{props.children}` when overriding an option that has children.

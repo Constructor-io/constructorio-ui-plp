@@ -6,9 +6,18 @@ import CioPlp from '../../../src/components/CioPlp';
 import Filters from '../../../src/components/Filters';
 import mockTransformedFacets from '../../local_examples/sampleFacets.json';
 import testJsonEncodedUrl from '../../local_examples/testJsonEncodedUrl.json';
-import { getStateFromUrl, slugify } from '../../../src/utils';
+import { getStateFromUrl } from '../../../src/utils';
 
 const filterProps = { facets: mockTransformedFacets };
+
+/** The checkbox of the option with `value`, inside the filter group headed `facetDisplayName`. */
+const getOptionInput = (container, facetDisplayName, value) => {
+  const group = Array.from(container.querySelectorAll('.cio-filter-group')).find(
+    (element) => element.querySelector('.cio-filter-header').textContent === facetDisplayName,
+  );
+
+  return Array.from(group.querySelectorAll('input')).find((input) => input.value === value);
+};
 
 const mockFacetsWithDuplicateValues = [
   {
@@ -169,16 +178,14 @@ describe('Testing Component: Filters', () => {
         (facetGroup) => facetGroup.displayName === 'Color',
       );
 
-      const optionId = (option) => `${slugify(colorFacetData.name)}-${slugify(option.value)}`;
-
       const selectedOption = colorFacetData.options.find((option) => option.status === 'selected');
-      expect(container.querySelector(`input[id=${optionId(selectedOption)}]`)).toBeChecked();
+      expect(getOptionInput(container, 'Color', selectedOption.value)).toBeChecked();
 
       const newSelectedOption = colorFacetData.options.find(
         (option) => option.status !== 'selected',
       );
       fireEvent.click(getByText(newSelectedOption.value));
-      expect(container.querySelector(`input[id=${optionId(newSelectedOption)}]`)).toBeChecked();
+      expect(getOptionInput(container, 'Color', newSelectedOption.value)).toBeChecked();
     });
 
     it('Should render correctly with render props', () => {
@@ -504,8 +511,8 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const sizeZeroCheckbox = container.querySelector('input[id="size-0"]');
-      const ratingZeroCheckbox = container.querySelector('input[id="rating-0"]');
+      const sizeZeroCheckbox = getOptionInput(container, 'Size', '0');
+      const ratingZeroCheckbox = getOptionInput(container, 'Rating', '0');
 
       // Select "0" option in Size facet
       fireEvent.click(sizeZeroCheckbox);
@@ -805,9 +812,9 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const smallCheckbox = container.querySelector('input[id="size-small"]');
-      const mediumCheckbox = container.querySelector('input[id="size-medium"]');
-      const largeCheckbox = container.querySelector('input[id="size-large"]');
+      const smallCheckbox = getOptionInput(container, 'Size', 'small');
+      const mediumCheckbox = getOptionInput(container, 'Size', 'medium');
+      const largeCheckbox = getOptionInput(container, 'Size', 'large');
 
       // Select "Small" option
       fireEvent.click(smallCheckbox);
@@ -835,7 +842,7 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const smallCheckbox = container.querySelector('input[id="size-small"]');
+      const smallCheckbox = getOptionInput(container, 'Size', 'small');
 
       // Select "Small" option
       fireEvent.click(smallCheckbox);

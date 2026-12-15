@@ -70,11 +70,6 @@ const meta = {
         defaultValue: { summary: 'true' },
       },
     },
-    idPrefix: {
-      table: {
-        defaultValue: { summary: 'undefined' },
-      },
-    },
   },
 } satisfies Meta<typeof Filters>;
 
@@ -407,8 +402,9 @@ export const OverrideSpecificOption: Story = {
               ? {
                   reactNode: (props) => (
                     <li style={{ listStyle: 'none', padding: '4px 0' }}>
+                      {/* The label wraps its checkbox, so it needs no `htmlFor` */}
+                      {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
                       <label
-                        htmlFor={props.id}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -417,7 +413,6 @@ export const OverrideSpecificOption: Story = {
                         }}>
                         <input
                           type='checkbox'
-                          id={props.id}
                           checked={props.isChecked}
                           // Report the click back so PLP applies or removes the filter
                           onChange={() => props.onChange(props.optionValue)}

@@ -99,10 +99,6 @@ describe('FilterOptionsList - hierarchical options', () => {
 
       expect(nestedList).toBeInTheDocument();
       expect(nestedList).toContainElement(screen.getByText('Tops'));
-      // The nested list is the toggle's aria-controls target
-      expect(nestedList.getAttribute('id')).toBe(
-        getToggle('Apparel').getAttribute('aria-controls'),
-      );
       expect(container.querySelectorAll('.cio-filter-multiple-option').length).toBe(8);
     });
 
@@ -329,99 +325,9 @@ describe('FilterOptionsList - hierarchical options', () => {
   });
 
   describe('Option ids', () => {
-    /** Flat facet whose values only differ in case or punctuation, so their slugs collide. */
-    const brandFacet = {
-      displayName: 'Brand',
-      name: 'brand',
-      type: 'multiple',
-      data: {},
-      hidden: false,
-      options: ['Tailorbyrd', 'TailorByrd', 'Black / Navy', 'Black-Navy', 'Black Navy 2'].map(
-        (value) => ({ status: '', count: 1, displayName: value, value, data: {}, options: [] }),
-      ),
-    };
-
-    it('Should build each id from the facet name and the option value', () => {
-      const { container } = renderOptionsList();
-
-      expect(container.querySelector('input[id="category-apparel"]')).toBeInTheDocument();
-      expect(container.querySelector('input[id="category-apparel-tops"]')).toBeInTheDocument();
-      expect(
-        container.querySelector('input[id="category-apparel-tops-t-shirts"]'),
-      ).toBeInTheDocument();
-    });
-
-    it('Should slugify values that are invalid inside an id', () => {
-      const { container } = renderOptionsList();
-
-      expect(
-        container.querySelector('input[id="category-apparel-tops-shirts-blouses"]'),
-      ).toBeInTheDocument();
-      container.querySelectorAll('[id]').forEach((element) => {
-        expect(element.getAttribute('id')).not.toMatch(/\s/);
-      });
-    });
-
-    it('Should keep ids unique when values only differ in case or punctuation', () => {
-      const { container } = renderOptionsList({ facet: brandFacet });
-
-      const ids = Array.from(container.querySelectorAll('input')).map((input) => input.id);
-
-      expect(ids).toEqual([
-        'brand-tailorbyrd',
-        'brand-tailorbyrd-2',
-        'brand-black-navy',
-        'brand-black-navy-2',
-        // Its own slug is the suffixed id taken above, so it moves on to the next free one
-        'brand-black-navy-2-2',
-      ]);
-    });
-
-    it('Should link each label to its own checkbox when slugs collide', () => {
-      renderOptionsList({ facet: brandFacet });
-
-      fireEvent.click(screen.getByText('TailorByrd'));
-
-      expect(lastAppliedValues()).toEqual(['TailorByrd']);
-      expect(isChecked('TailorByrd')).toBe(true);
-      expect(isChecked('Tailorbyrd')).toBe(false);
-    });
-
-    it('Should keep option ids clear of the ids of nested lists', () => {
-      const facet = {
-        ...categoryFacet,
-        options: [
-          {
-            status: '',
-            count: 1,
-            displayName: 'Apparel Hierarchy',
-            value: 'Apparel Hierarchy',
-            data: {},
-            options: [],
-          },
-          ...categoryFacet.options,
-        ],
-      };
-      const { container } = renderOptionsList({ facet });
-
-      const ids = Array.from(container.querySelectorAll('[id]')).map((element) => element.id);
-
-      expect(new Set(ids).size).toBe(ids.length);
-    });
-
-    it('Should point every label and toggle at an element that exists', () => {
-      const { container } = renderOptionsList();
-
-      container.querySelectorAll('label[for]').forEach((label) => {
-        expect(container.querySelector(`#${label.getAttribute('for')}`)).toBeInTheDocument();
-      });
-      container.querySelectorAll('[aria-controls]').forEach((toggle) => {
-        expect(container.querySelector(`#${toggle.getAttribute('aria-controls')}`)).toBeTruthy();
-      });
-    });
-
-    it('Should suffix ids inside a mobile modal, keeping them unique next to the desktop filters', () => {
-      const { container } = render(
+    /** Renders the same hierarchical filters twice, the second time inside a mobile modal. */
+    const renderTwice = () =>
+      render(
         <CioPlp apiKey={DEMO_API_KEY}>
           <Filters facets={hierarchicalFacets} defaultHierarchyCollapsed={false} />
           <MobileModalContext.Provider value>
@@ -430,36 +336,48 @@ describe('FilterOptionsList - hierarchical options', () => {
         </CioPlp>,
       );
 
+    it('Should render no duplicate ids when the same filters render twice on a page', () => {
+      const { container } = renderTwice();
+
       const ids = Array.from(container.querySelectorAll('[id]')).map((element) => element.id);
 
       expect(new Set(ids).size).toBe(ids.length);
-      expect(container.querySelector('input[id="category-apparel-tops"]')).toBeTruthy();
-      expect(container.querySelector('input[id="category-apparel-tops-mobile"]')).toBeTruthy();
     });
 
-    it('Should keep ids unique when the same facets render twice on a page', () => {
-      const { container } = render(
-        <CioPlp apiKey={DEMO_API_KEY}>
-          <Filters
-            facets={hierarchicalFacets}
-            idPrefix='desktop'
-            defaultHierarchyCollapsed={false}
-          />
-          <Filters
-            facets={hierarchicalFacets}
-            idPrefix='mobile'
-            defaultHierarchyCollapsed={false}
-          />
-        </CioPlp>,
+    it('Should tick the option that was clicked, in the copy it was clicked in', () => {
+      const { container } = renderTwice();
+      const [, secondFilters] = container.querySelectorAll('.cio-filters');
+      const label = Array.from(secondFilters.querySelectorAll('label')).find((element) =>
+        element.textContent.startsWith('T-Shirts'),
       );
 
-      const ids = Array.from(container.querySelectorAll('[id]')).map((element) =>
-        element.getAttribute('id'),
-      );
+      // The label must reach the checkbox it wraps, not the first copy's
+      expect(label.control).toBe(label.querySelector('input'));
+    });
 
-      expect(new Set(ids).size).toBe(ids.length);
-      expect(container.querySelector('input[id="desktop-category-apparel-tops"]')).toBeTruthy();
-      expect(container.querySelector('input[id="mobile-category-apparel-tops"]')).toBeTruthy();
+    it('Should keep options apart when their values only differ in case', () => {
+      const brandFacet = {
+        displayName: 'Brand',
+        name: 'brand',
+        type: 'multiple',
+        data: {},
+        hidden: false,
+        options: ['Tailorbyrd', 'TailorByrd'].map((value) => ({
+          status: '',
+          count: 1,
+          displayName: value,
+          value,
+          data: {},
+          options: [],
+        })),
+      };
+      renderOptionsList({ facet: brandFacet });
+
+      fireEvent.click(screen.getByText('TailorByrd'));
+
+      expect(lastAppliedValues()).toEqual(['TailorByrd']);
+      expect(isChecked('TailorByrd')).toBe(true);
+      expect(isChecked('Tailorbyrd')).toBe(false);
     });
   });
 
@@ -604,7 +522,6 @@ describe('FilterOptionsList - hierarchical options', () => {
 
       expect(filterOption).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'category-apparel-tops',
           optionValue: 'Apparel/Tops',
           displayValue: 'Tops',
           displayCountValue: '60',

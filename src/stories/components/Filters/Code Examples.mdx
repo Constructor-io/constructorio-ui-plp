@@ -256,14 +256,7 @@ Every option is its own filter. Selecting a parent applies the parent's value on
 
 ### Rendering Filters More Than Once Per Page
 
-Filter option ids have to be unique across the document: they connect each `<label>` to its checkbox and each collapse toggle to the list it controls.
-
-Filters rendered inside a `MobileModal`, like the mobile filters in `CioPlpGrid`, get a `-mobile` suffix on their ids automatically, so a desktop sidebar plus the mobile modal needs nothing extra. A page that renders `Filters` more than once in any other way must give each instance its own namespace via `idPrefix`:
-
-```jsx
-<Filters facets={props.filters.facets} idPrefix='sidebar' />
-<Filters facets={props.filters.facets} idPrefix='drawer' />
-```
+Filter options carry no DOM ids, so the same filters can render any number of times on a page, such as a desktop sidebar plus the mobile filters in `CioPlpGrid`, with no configuration.
 
 ## Render Props pattern
 
@@ -382,10 +375,9 @@ Replace the checkbox options list with a custom implementation (only affects mul
             ? {
                 reactNode: (props) => (
                   <li>
-                    <label htmlFor={props.id}>
+                    <label>
                       <input
                         type='checkbox'
-                        id={props.id}
                         checked={props.isChecked}
                         // Report the click back so PLP applies or removes the filter
                         onChange={() => props.onChange(props.optionValue)}
@@ -405,7 +397,7 @@ Replace the checkbox options list with a custom implementation (only affects mul
 </CioPlp>
 ```
 
-The function receives the option as `FilterOptionData` - `id`, `optionValue`, `displayValue`, `displayCountValue`, `isChecked` and any nested `options` - not as a `PlpFacetOption`. Overriding an option that has children drops its nested list unless the `reactNode` render function re-emits `props.children`.
+The function receives the option as `FilterOptionData` - `optionValue`, `displayValue`, `displayCountValue`, `isChecked` and any nested `options` - not as a `PlpFacetOption`. Overriding an option that has children drops its nested list unless the `reactNode` render function re-emits `props.children`.
 
 A custom option replaces the default checkbox, so it has to report clicks itself: call `props.onChange(props.optionValue)` and PLP applies or removes the filter. Read the checked state from `props.isChecked`, which stays in sync with the filters applied, including ones that arrive from the URL.
 
