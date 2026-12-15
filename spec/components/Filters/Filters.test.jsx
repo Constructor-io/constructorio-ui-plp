@@ -10,6 +10,15 @@ import { getStateFromUrl } from '../../../src/utils';
 
 const filterProps = { facets: mockTransformedFacets };
 
+/** The checkbox of the option with `value`, inside the filter group headed `facetDisplayName`. */
+const getOptionInput = (container, facetDisplayName, value) => {
+  const group = Array.from(container.querySelectorAll('.cio-filter-group')).find(
+    (element) => element.querySelector('.cio-filter-header').textContent === facetDisplayName,
+  );
+
+  return Array.from(group.querySelectorAll('input')).find((input) => input.value === value);
+};
+
 const mockFacetsWithDuplicateValues = [
   {
     displayName: 'Size',
@@ -170,17 +179,13 @@ describe('Testing Component: Filters', () => {
       );
 
       const selectedOption = colorFacetData.options.find((option) => option.status === 'selected');
-      expect(
-        container.querySelector(`input[id=${colorFacetData.name}-${selectedOption.value}]`),
-      ).toBeChecked();
+      expect(getOptionInput(container, 'Color', selectedOption.value)).toBeChecked();
 
       const newSelectedOption = colorFacetData.options.find(
         (option) => option.status !== 'selected',
       );
       fireEvent.click(getByText(newSelectedOption.value));
-      expect(
-        container.querySelector(`input[id=${colorFacetData.name}-${newSelectedOption.value}]`),
-      ).toBeChecked();
+      expect(getOptionInput(container, 'Color', newSelectedOption.value)).toBeChecked();
     });
 
     it('Should render correctly with render props', () => {
@@ -506,8 +511,8 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const sizeZeroCheckbox = container.querySelector('input[id="size-0"]');
-      const ratingZeroCheckbox = container.querySelector('input[id="rating-0"]');
+      const sizeZeroCheckbox = getOptionInput(container, 'Size', '0');
+      const ratingZeroCheckbox = getOptionInput(container, 'Rating', '0');
 
       // Select "0" option in Size facet
       fireEvent.click(sizeZeroCheckbox);
@@ -807,9 +812,9 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const smallCheckbox = container.querySelector('input[id="size-small"]');
-      const mediumCheckbox = container.querySelector('input[id="size-medium"]');
-      const largeCheckbox = container.querySelector('input[id="size-large"]');
+      const smallCheckbox = getOptionInput(container, 'Size', 'small');
+      const mediumCheckbox = getOptionInput(container, 'Size', 'medium');
+      const largeCheckbox = getOptionInput(container, 'Size', 'large');
 
       // Select "Small" option
       fireEvent.click(smallCheckbox);
@@ -837,7 +842,7 @@ describe('Testing Component: Filters', () => {
         </CioPlp>,
       );
 
-      const smallCheckbox = container.querySelector('input[id="size-small"]');
+      const smallCheckbox = getOptionInput(container, 'Size', 'small');
 
       // Select "Small" option
       fireEvent.click(smallCheckbox);
@@ -947,10 +952,8 @@ describe('Testing Component: Filters', () => {
 
       await waitFor(() => {
         const customOptions = queryAllByTestId('custom-options');
-        // Should render for multiple and single facets only (not range or hierarchical)
-        const optionsListFacets = mockTransformedFacets.filter(
-          (f) => f.type === 'multiple' || f.type === 'single',
-        );
+        // Every facet type except range, which renders a slider instead
+        const optionsListFacets = mockTransformedFacets.filter((f) => f.type !== 'range');
         expect(customOptions.length).toBe(optionsListFacets.length);
 
         // Default options lists should NOT render
