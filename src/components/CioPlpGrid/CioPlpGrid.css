@@ -76,6 +76,7 @@
   margin-top: 20px;
 }
 
+/* Centres within the nearest positioned ancestor (the viewport if none) */
 .cio-plp-loading {
   position: absolute;
   top: 50%;

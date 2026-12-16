@@ -21,13 +21,6 @@ type Story = StoryObj<typeof meta>;
 // More on writing stories with args: https://storybook.js.org/docs/react/writing-stories/args
 export const Primary: Story = {
   args: { size: 'lg' },
-  decorators: [
-    (Story) => (
-      <div style={{ width: '100%', height: '100vh' }}>
-        <Story />
-      </div>
-    ),
-  ],
 };
 
 /**
