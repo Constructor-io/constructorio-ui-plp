@@ -5,7 +5,6 @@
 @import './components/Pagination/Pagination.css';
 @import './components/ProductCard/ProductCard.css';
 @import './components//CioPlpGrid/CioPlpGrid.css';
-@import './components/Spinner/Spinner.css';
 @import './components/Sort/Sort.css';
 @import './components/MobileModal/MobileModal.css';
 @import './components/Filters/index.css';
@@ -27,16 +26,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-@keyframes cio-spinner {
-  0% {
-    transform: rotate(0deg);
-  }
-
-  100% {
-    transform: rotate(360deg);
-  }
 }
 
 .cio-plp,

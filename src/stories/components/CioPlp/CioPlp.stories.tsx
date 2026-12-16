@@ -82,7 +82,7 @@ const meta = {
     },
     componentOverrides: {
       description:
-        'Component override functions to replace default sub-components. Supports overriding FilterGroup (header, optionsList, rangeSlider) and Groups (header, breadcrumbs, optionsList). See the Filters and Groups component stories for interactive examples.',
+        'Component override functions to replace default sub-components. Supports overriding FilterGroup (header, optionsList, rangeSlider), Groups (header, breadcrumbs, optionsList) and the loading Spinner. See the Filters and Groups component stories for interactive examples.',
       table: {
         type: {
           summary: 'Partial<PlpComponentOverrides>',
