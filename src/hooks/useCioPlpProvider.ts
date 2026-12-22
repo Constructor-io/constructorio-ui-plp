@@ -40,7 +40,8 @@ export default function useCioPlpProvider(
       callbacks: { ...(useShopifyDefaults && shopifyDefaults.callbacks), ...callbacks },
       // setUrl precedence (highest first):
       // 1. Custom urlHelpers.setUrl.
-      // 2. Shopify setUrl (useShopifyDefaults), using pushState if enableSpaNavigation is also set
+      // 2. The Shopify `setUrl` (`useShopifyDefaults`)
+      //  - uses the push-state variant if `enableSpaNavigation` is also set.
       // 3. pushState setUrl (enableSpaNavigation)
       // 4. Default full page navigation
       urlHelpers: {

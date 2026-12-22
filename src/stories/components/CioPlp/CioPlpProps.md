@@ -11,7 +11,20 @@ When enabled, this prop applies Shopify specific default configurations. Custom 
 
 - `callbacks.onAddToCart`: Adds products to the Shopify cart via `/cart/add.js` API
 - `callbacks.onProductCardClick`: Navigates to `/products/{itemId}`
-- `urlHelpers.setUrl`: Converts `/group_id/` URLs to `/collections/` for Shopify compatibility
+- `urlHelpers.setUrl`: Converts `/group_id/` URLs to `/collections/` for Shopify compatibility (uses `history.pushState` instead of a full page navigation when `enableSpaNavigation` is also set)
+
+<br>
+
+### `enableSpaNavigation`
+
+---
+
+When enabled, facet, sort and pagination changes update the URL with `history.pushState` instead of a full page reload, and the PLP refetches results whenever the URL changes (including browser Back / Forward).
+
+**Type:** `boolean`
+**Default:** `false`
+
+A custom `urlHelpers.setUrl` takes precedence. To keep SPA behavior with your own `setUrl`, wrap `utils.setUrlWithPushState(url)`, or update the URL with your own router and then call `utils.notifyUrlChange()`. See the "SPA Navigation" usage guide for every combination.
 
 <br>
 

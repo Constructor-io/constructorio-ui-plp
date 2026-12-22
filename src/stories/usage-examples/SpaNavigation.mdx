@@ -2,297 +2,312 @@ import { Meta } from '@storybook/blocks';
 
 <Meta title='Usage Examples/SPA Navigation' />
 
-# SPA Navigation Guide: Prevent Full Page Reloads for Facets / Sort / Pagination
+# SPA Navigation
 
-## Why this happens
-In this PLP UI library, **facet selection**, **sort changes**, and **pagination** ultimately call `setRequestConfigs(...)`, which computes a new URL and then calls `urlHelpers.setUrl(newUrl)`.
+> 📦 v1.23.0 or higher is required for this feature. On an earlier version, see the [SPA Navigation (Legacy) guide](./?path=/docs/usage-examples-spa-navigation-legacy--documentation).
 
-By default, `urlHelpers.setUrl` does this:
+Every facet selection, sort change, and page change computes a new URL and passes it to
+`urlHelpers.setUrl(url)`. What `setUrl` does with that URL decides how the PLP navigates:
+
+- **Hard refresh** (default): the browser loads the new URL as a new page.
+- **SPA navigation** (`enableSpaNavigation: true`): the URL is updated with `history.pushState`
+  and the PLP refetches results in place, with no page reload.
+
+---
+### Which setup do I need?
+
+| #                                  | Use case                                          | Props                                                              |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ |
+| [1a](#1a-built-in)                 | Hard refresh                                      | _nothing (default)_                                                |
+| [1b](#1b-with-custom-url-handling) | Hard refresh, with custom URL handling            | `urlHelpers.setUrl`                                                |
+| [2a](#2a-built-in)                 | SPA navigation                                    | `enableSpaNavigation`                                              |
+| [2b](#2b-with-custom-url-handling) | SPA navigation, with custom URL handling          | `enableSpaNavigation` + `urlHelpers.setUrl`                        |
+| [3a](#3a-built-in)                 | Shopify, hard refresh                             | `useShopifyDefaults`                                               |
+| [3b](#3b-with-custom-url-handling) | Shopify, hard refresh, with custom URL handling   | `useShopifyDefaults` + `urlHelpers.setUrl`                         |
+| [4a](#4a-built-in)                 | Shopify, SPA navigation                           | `useShopifyDefaults` + `enableSpaNavigation`                       |
+| [4b](#4b-with-custom-url-handling) | Shopify, SPA navigation, with custom URL handling | `useShopifyDefaults` + `enableSpaNavigation` + `urlHelpers.setUrl` |
+
+### How is `setUrl` resolved
+
+The provider picks `urlHelpers.setUrl` in this order (highest first):
+
+1. Your custom `urlHelpers.setUrl`, if provided.
+2. The Shopify `setUrl` (`useShopifyDefaults`), uses the push-state variant if `enableSpaNavigation` is also set.
+3. `utils.setUrlWithPushState` (`enableSpaNavigation`).
+4. The default `utils.setUrl` (full page navigation).
+
+### Helpers
+
+All helpers are exported from the `utils` namespace:
 
 ```ts
-window.location.href = newUrlWithEncodedState;
+import { utils } from '@constructor-io/constructorio-ui-plp';
 ```
 
-That causes a **full document navigation** (hard reload) and breaks SPA UX.
+| Helper                                       | What it does                                                                                                                     |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `utils.setUrl(url)`                          | Default. Full page navigation (`window.location.href = url`).                                                                    |
+| `utils.setUrlWithPushState(url)`             | Updates the URL with `history.pushState`, then calls `notifyUrlChange()`. Falls back to a full navigation for cross-origin URLs. |
+| `utils.notifyUrlChange(url?)`                | Tells the PLP the URL has changed so it refetches. Call it **after** the URL has been updated.                                   |
+| `utils.SPA_NAVIGATION_EVENT`                 | The name of the custom event the PLP listens for (`'cio.ui-plp.spaNavigation'`).                                                 |
+| `utils.shopifyDefaults.urlHelpers.setUrl`    | Rewrites `/group_id` → `/collections`, then does a full page navigation.                                                         |
+| `utils.shopifyDefaults.spaUrlHelpers.setUrl` | Rewrites `/group_id` → `/collections`, then calls `setUrlWithPushState`.                                                         |
 
-The immediate workaround is to **override `urlHelpers`** when you render the PLP Provider, so URL updates go through **your SPA router** (push/replace state) instead of `window.location.href`.
+### How the library detects URL changes
+
+When `enableSpaNavigation` is set, the PLP listens for two events on `window`. On either one, it reads
+`window.location.href` and fetches results for the new URL:
+
+| Event                      | Dispatched by                              |
+| -------------------------- | ------------------------------------------ |
+| `cio.ui-plp.spaNavigation` | The library, custom event                  |
+| `popstate`                 | The browser, on Back / Forward navigation. |
+
+**If you choose to handle without wrapping one of the built-in `setUrl*` helpers, you must dispatch the custom event:
+`cio.ui-plp.spaNavigation` after the URL has changed**, or the PLP will not fetch new results.
+
+The easiest way is to call `utils.notifyUrlChange()`. To dispatch the event yourself, use `utils.SPA_NAVIGATION_EVENT`
+for the event name:
+
+```js
+import { utils } from '@constructor-io/constructorio-ui-plp';
+
+window.dispatchEvent(
+  new CustomEvent(utils.SPA_NAVIGATION_EVENT, { detail: { url: window.location.href } }),
+);
+```
+
+If you can't import `utils` (eg. with the JavaScript bundle), use the event name as a string:
+
+```js
+window.dispatchEvent(
+  new CustomEvent('cio.ui-plp.spaNavigation', { detail: { url: window.location.href } }),
+);
+```
 
 ---
 
-## Checklist
-- **Override `urlHelpers.setUrl`** to call your router (`navigate`, `history.pushState`, etc.) instead of doing a hard navigation.
-- **Ensure the PLP refetches** after URL changes (the library reads state from the URL, but data fetching happens on mount).
-- **Remount `<CioPlp />` on URL changes** (required) by keying it off the current URL (example below).
-- **Add `key` to iterable components** in any custom render overrides you provide (and in your own wrappers), to avoid React reconciliation issues.
+## 1. Hard refresh
+
+### 1a. Built-in
+
+Pass nothing. Each interaction navigates to the new URL with a full page load.
+
+```tsx
+<CioPlp apiKey='YOUR_API_KEY' />
+```
+
+### 1b. With custom URL handling
+
+Provide `urlHelpers.setUrl` with your own logic, and **end with a full page navigation**.
+
+```tsx
+<CioPlp
+  apiKey='YOUR_API_KEY'
+  urlHelpers={{
+    setUrl: (url) => {
+      // Your own logic, eg. analytics or URL rewrites
+      const next = new URL(url);
+      next.searchParams.set('ref', 'plp');
+
+      window.location.href = next.toString();
+    },
+  }}
+/>
+```
 
 ---
 
-## Step 1: Provide custom `urlHelpers` to the Provider
-You can pass `urlHelpers` into `<CioPlpProvider />` / `<CioPlp />`. The provider merges your helpers with defaults, so you only need to override what you care about (typically `getUrl` and `setUrl`).
+## 2. SPA navigation
 
-### Option A: React Router (v6) example
+With `enableSpaNavigation`, the PLP listens for URL changes (its own navigations and the browser's
+Back / Forward buttons) and refetches results in place. You no longer need to remount `<CioPlp />` with a `key`.
+
+### 2a. Built-in
+
+```tsx
+<CioPlp apiKey='YOUR_API_KEY' enableSpaNavigation />
+```
+
+### 2b. With custom URL handling
+
+Set `enableSpaNavigation` and provide `urlHelpers.setUrl`. Your `setUrl` must do one of the following.
+
+**Option 1: wrap `utils.setUrlWithPushState(url)`**
+
+```tsx
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
+
+<CioPlp
+  apiKey='YOUR_API_KEY'
+  enableSpaNavigation
+  urlHelpers={{
+    setUrl: (url) => {
+      // Your own logic
+      trackPlpNavigation(url);
+
+      utils.setUrlWithPushState(url);
+    },
+  }}
+/>;
+```
+
+**Option 2: update the URL with your own router, then call `utils.notifyUrlChange()`**
 
 ```tsx
 import React, { useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { CioPlp } from '@constructor-io/constructorio-ui-plp';
+import { useNavigate } from 'react-router-dom';
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
 
-function useSpaUrlHelpers() {
+export function PlpPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const getUrl = useCallback(() => {
-    // Important: must be an absolute URL because the library uses `new URL(url)`
-    return `${window.location.origin}${location.pathname}${location.search}${location.hash}`;
-  }, [location.pathname, location.search, location.hash]);
 
   const setUrl = useCallback(
-    (newUrlWithEncodedState: string) => {
-      // Parse the absolute URL and navigate using SPA routing (no reload)
-      const next = new URL(newUrlWithEncodedState, window.location.origin);
+    (url: string) => {
+      const next = new URL(url, window.location.origin);
+      navigate({ pathname: next.pathname, search: next.search, hash: next.hash });
 
-      navigate(
-        {
-          pathname: next.pathname,
-          search: next.search,
-          hash: next.hash,
-        },
-        {
-          // choose replace vs push based on your UX preference
-          replace: false,
-        },
-      );
+      // Must run after the URL has been updated
+      utils.notifyUrlChange();
     },
     [navigate],
   );
 
-  return { getUrl, setUrl };
-}
-
-export function PlpPage() {
-  const { getUrl, setUrl } = useSpaUrlHelpers();
-  const currentUrl = getUrl();
-
-  // If the URL is too long, you can use an incremental counter based on the URL changes as the key:
-  //
-  // const [plpKey, setPlpKey] = useState(1);
-  //
-  // React.useEffect(() => {
-  //   setPlpKey((key) => key + 1);
-  // }, [currentUrl]);
-  //
-  // return <CioPlp key={plpKey} {...} />
-
-  return (
-    <CioPlp
-      key={currentUrl}
-      apiKey="YOUR_KEY"
-      urlHelpers={{
-        getUrl,
-        setUrl,
-      }}
-    />
-  );
+  return <CioPlp apiKey='YOUR_API_KEY' enableSpaNavigation urlHelpers={{ setUrl }} />;
 }
 ```
 
-#### Notes
-- Facets/sort/pagination will now update the URL via `navigate(...)` without reloading.
-- The PLP reads request state from the URL, but fetch hooks currently run on mount. In SPA routing, URL updates do not necessarily remount components, so passing the current URL as the `<CioPlp />` `key` is a simple way to ensure it refetches.
+> If you skip both, the URL may change but the PLP will not fetch new results. See [How the library detects URL changes](#how-the-library-detects-url-changes).
 
 ---
 
-### Option B: “Generic SPA Router” (uses `history.pushState`) example
-If the app has a custom router:
+## 3. Shopify with hard refresh
+
+### 3a. Built-in
 
 ```tsx
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CioPlp } from '@constructor-io/constructorio-ui-plp';
-
-function useHistoryLocation() {
-  const [href, setHref] = useState(() => window.location.href);
-
-  useEffect(() => {
-    const onPopState = () => setHref(window.location.href);
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  return href;
-}
-
-export function PlpPage() {
-  // Forces re-render when URL changes via back/forward
-  const href = useHistoryLocation();
-
-  const getUrl = useCallback(() => href, [href]);
-
-  const setUrl = useCallback((newUrlWithEncodedState: string) => {
-    // update the URL without reloading the page
-    window.history.pushState({}, '', newUrlWithEncodedState);
-
-    // ensure React updates (since pushState doesn't emit popstate)
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, []);
-
-  const urlHelpers = useMemo(() => ({ getUrl, setUrl }), [getUrl, setUrl]);
-
-  // If the href is too long, you can use an incremental counter based on the href changes as the key:
-  //
-  // const [plpKey, setPlpKey] = useState(1);
-  //
-  // React.useEffect(() => {
-  //   setPlpKey((key) => key + 1);
-  // }, [href]);
-  //
-  // return <CioPlp key={plpKey} {...} />
-
-  return (
-    <CioPlp
-      key={href}
-      apiKey="YOUR_KEY"
-      urlHelpers={urlHelpers}
-    />
-  );
-}
+<CioPlp apiKey='YOUR_API_KEY' useShopifyDefaults />
 ```
 
-#### Notes
-- This works even without React Router.
-- If the app already has a router, it’s cleaner to call that router instead of manually pushing history.
-
----
-
-## Step 2: How this fixes each interaction
-
-### Facet selection (filtering)
-Facet clicks call the library’s `setFilter(...)`, which calls:
-- `setRequestConfigs({ filters: newFilters, page: 1 })`
-- which builds a new URL
-- which calls your overridden `urlHelpers.setUrl(...)`
-
-Result: URL changes (SPA), then results refresh (no reload).
-
-### Sort options
-Sort changes call:
-- `setRequestConfigs({ sortBy, sortOrder, page: 1 })`
-
-Same flow. Your router owns navigation.
-
-### Pagination
-Pagination calls:
-- `setRequestConfigs({ page, resultsPerPage })`
-
-Same flow.
-
----
-
-## Step 3: Add `key` to iterable components
-The library already has keys in most default markup, but if you are:
-- providing `children` render-props for `Filters`, `Sort`, or `Pagination`, or
-- rendering lists inside your custom overrides
-
-…ensure stable keys to avoid React glitches (especially when URL/state changes quickly).
-
-### Example: custom Pagination render with correct keys
-
-```tsx
-<Pagination totalNumResults={totalNumResults} resultsPerPage={numResultsPerPage}>
-  {({ pages, currentPage, goToPage, nextPage, prevPage }) => (
-    <nav>
-      <button type="button" onClick={() => prevPage()}>
-        Prev
-      </button>
-
-      {pages.map((page) => (
-        <button
-          type="button"
-          key={page === -1 ? `ellipsis-${currentPage}` : `page-${page}`}
-          onClick={() => goToPage(page)}
-          aria-current={page === currentPage ? 'page' : undefined}
-        >
-          {page === -1 ? '…' : page}
-        </button>
-      ))}
-
-      <button type="button" onClick={() => nextPage()}>
-        Next
-      </button>
-    </nav>
-  )}
-</Pagination>
+```js
+// JavaScript bundle
+CioPlp({
+  apiKey: 'YOUR_API_KEY',
+  useShopifyDefaults: true,
+});
 ```
 
-### Example: custom Sort render with correct keys
+### 3b. With custom URL handling
+
+Keep `useShopifyDefaults: true` so you keep the Shopify callbacks (`onAddToCart`, `onProductCardClick`),
+and wrap `utils.shopifyDefaults.urlHelpers.setUrl(url)` to keep the `/group_id` → `/collections` rewrite.
 
 ```tsx
-<Sort sortOptions={sortOptions}>
-  {({ sortOptions, selectedSort, changeSelectedSort }) => (
-    <div>
-      {sortOptions.map((opt) => (
-        <button
-          type="button"
-          key={`${opt.sortBy}-${opt.sortOrder}`}
-          onClick={() => changeSelectedSort(opt)}
-          aria-pressed={
-            selectedSort?.sortBy === opt.sortBy && selectedSort?.sortOrder === opt.sortOrder
-          }
-        >
-          {opt.displayName}
-        </button>
-      ))}
-    </div>
-  )}
-</Sort>
-```
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
 
-### Example: custom Facets render with correct keys
-
-```tsx
-<Filters facets={facets}>
-  {({ facets, setFilter, clearFilters }) => (
-    <aside>
-      <button type="button" onClick={clearFilters}>
-        Clear
-      </button>
-
-      {facets.map((facet) => (
-        <section key={facet.name}>
-          <h3>{facet.displayName ?? facet.name}</h3>
-
-          {(facet.options ?? []).map((opt) => (
-            <label key={`${facet.name}:${opt.value}`}>
-              <input
-                type="checkbox"
-                onChange={(e) => {
-                  // Generic pattern; use the filter value type your facet expects.
-                  setFilter(facet.name, e.target.checked ? opt.value : null);
-                }}
-              />
-              {opt.displayName ?? String(opt.value)}
-            </label>
-          ))}
-        </section>
-      ))}
-    </aside>
-  )}
-</Filters>
-```
-
----
-
-## Practical Guidance / Gotchas
-- **Absolute URLs are required** for `getStateFromUrl(url)` because it does `new URL(url)`. So your `getUrl()` should return `window.location.href`-style absolute URLs.
-- Prefer router navigation (`navigate`, `router.push`) over `pushState` if the app already has routing—your router will handle re-rendering and scroll restoration.
-- If you also see full reloads on redirects, override the library callback:
-  - `callbacks.onRedirect = (url) => navigate(url)` (router) instead of `window.location.replace(url)`.
-
-```tsx
 <CioPlp
-  apiKey="YOUR_KEY"
-  urlHelpers={{ getUrl, setUrl }}
-  callbacks={{
-    onRedirect: (url) => navigate(url), // SPA redirect instead of window.location.replace
+  apiKey='YOUR_API_KEY'
+  useShopifyDefaults
+  urlHelpers={{
+    setUrl: (url) => {
+      // Your own logic
+      trackPlpNavigation(url);
+
+      utils.shopifyDefaults.urlHelpers.setUrl(url);
+    },
   }}
-/>
+/>;
 ```
+
+---
+
+## 4. Shopify with SPA navigation
+
+### 4a. Built-in
+
+```tsx
+<CioPlp apiKey='YOUR_API_KEY' useShopifyDefaults enableSpaNavigation />
+```
+
+```js
+// JavaScript bundle
+CioPlp({
+  apiKey: 'YOUR_API_KEY',
+  useShopifyDefaults: true,
+  enableSpaNavigation: true,
+});
+```
+
+### 4b. With custom URL handling
+
+Set `useShopifyDefaults` and `enableSpaNavigation`, and provide `urlHelpers.setUrl`. Your `setUrl` must do one of the following.
+
+**Option 1: wrap `utils.shopifyDefaults.spaUrlHelpers?.setUrl(url)`**
+
+```tsx
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
+
+<CioPlp
+  apiKey='YOUR_API_KEY'
+  useShopifyDefaults
+  enableSpaNavigation
+  urlHelpers={{
+    setUrl: (url) => {
+      // Your own logic
+      trackPlpNavigation(url);
+
+      utils.shopifyDefaults.spaUrlHelpers?.setUrl(url);
+    },
+  }}
+/>;
+```
+
+**Option 2: update the URL with your own router, then call `utils.notifyUrlChange()`**
+
+You are responsible for rewriting `/group_id` → `/collections` yourself.
+
+```tsx
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
+
+<CioPlp
+  apiKey='YOUR_API_KEY'
+  useShopifyDefaults
+  enableSpaNavigation
+  urlHelpers={{
+    setUrl: (url) => {
+      const shopifyUrl = url.replace('/group_id', '/collections');
+      myRouter.push(shopifyUrl);
+
+      // Must run after the URL has been updated
+      utils.notifyUrlChange();
+    },
+  }}
+/>;
+```
+
+---
+
+## Notes & gotchas
+
+- **Swatch "View more" always does a full page navigation when `enableSpaNavigation` is set**, because it
+  goes to a product page rather than a new PLP state. To navigate differently, use the `callbacks.onShowMoreSwatches` callback.
+- **Redirects are not affected by `enableSpaNavigation`.** By default they use `window.location.replace(url)`.
+  To redirect through your router, set `callbacks.onRedirect`:
+
+  ```tsx
+  <CioPlp
+    apiKey='YOUR_API_KEY'
+    enableSpaNavigation
+    callbacks={{ onRedirect: (url) => navigate(url) }}
+  />
+  ```
+
+- **`getUrl` must return an absolute URL** (like `window.location.href`), because the library parses it with `new URL(url)`.
+- **`notifyUrlChange()` must run after the URL changes.** The PLP reads the new state from the current URL when it is notified.
+- **The JavaScript bundle does not expose `utils`.** Cases 1a, 2a, 3a and 4a work with the bundle as is. For the "b" cases
+  with the bundle, implement the navigation yourself (eg. `history.pushState`, plus the `/collections` rewrite on Shopify) and
+  dispatch the `cio.ui-plp.spaNavigation` event afterwards, as shown in [How the library detects URL changes](#how-the-library-detects-url-changes).
+
+- **Migrating from the [SPA Navigation (Legacy) guide](./?path=/docs/usage-examples-spa-navigation-legacy--documentation):** remove the `key` you used
+  to remount `<CioPlp />` and any custom `popstate` listeners, and set `enableSpaNavigation` instead.
+  If you kept a custom `setUrl` for your router, follow case 2b (or 4b on Shopify).
