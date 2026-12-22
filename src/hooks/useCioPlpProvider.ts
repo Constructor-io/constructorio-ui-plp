@@ -26,19 +26,6 @@ export default function useCioPlpProvider(
     componentOverrides = {},
   } = props;
 
-  // enableSpaNavigation and a custom urlHelpers.setUrl must not be used together
-  // Throw an error in development if both are used together
-  if (
-    enableSpaNavigation &&
-    urlHelpers?.setUrl &&
-    typeof process !== 'undefined' &&
-    process.env?.NODE_ENV === 'development'
-  ) {
-    throw new Error(
-      'CioPlp: enableSpaNavigation cannot be used together with a custom urlHelpers.setUrl. Use one or the other.',
-    );
-  }
-
   const [cioClientOptions, setCioClientOptions] = useState(customCioClientOptions);
   const cioClient = useCioClient({ apiKey, cioClient: customCioClient, options: cioClientOptions });
 
@@ -52,14 +39,15 @@ export default function useCioPlpProvider(
       formatters: { ...defaultFormatters, ...formatters },
       callbacks: { ...(useShopifyDefaults && shopifyDefaults.callbacks), ...callbacks },
       // setUrl precedence (highest first):
-      // 1. User-defined urlHelpers.setUrl
-      // 2. Shopify defaults' setUrl (when useShopifyDefaults is true)
-      // 3. pushState-based setUrl (when enableSpaNavigation is true)
-      // 4. The library's default full page navigation
+      // 1. Custom urlHelpers.setUrl.
+      // 2. Shopify setUrl (useShopifyDefaults), using pushState if enableSpaNavigation is also set
+      // 3. pushState setUrl (enableSpaNavigation)
+      // 4. Default full page navigation
       urlHelpers: {
         ...defaultUrlHelpers,
         ...(enableSpaNavigation && { setUrl: setUrlWithPushState }),
-        ...(useShopifyDefaults && shopifyDefaults.urlHelpers),
+        ...(useShopifyDefaults &&
+          (enableSpaNavigation ? shopifyDefaults.spaUrlHelpers : shopifyDefaults.urlHelpers)),
         ...urlHelpers,
       },
       enableSpaNavigation,

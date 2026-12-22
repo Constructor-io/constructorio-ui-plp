@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import useCioPlp from '../../../src/hooks/useCioPlp';
 import { delay, mockConstructorIOClient, renderHookWithCioPlp } from '../../test-utils';
+import { notifyUrlChange } from '../../../src/utils';
 import { PlpSearchDataResults, PlpSortOption } from '../../../src/types';
 import apiSearchResponse from '../../local_examples/apiSearchResponse.json';
 
@@ -208,6 +209,30 @@ describe('Testing Hook: useCioPlp', () => {
     });
 
     await waitFor(() => {
+      expect(mockConstructorIOClient?.search.getSearchResults).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('Should refetch with a custom setUrl that calls notifyUrlChange when enableSpaNavigation is true', async () => {
+    // Imitates a host-app router writing the URL itself, then notifying the PLP
+    const customSetUrl = jest.fn((url: string) => {
+      window.location.href = url;
+      notifyUrlChange(url);
+    });
+    const { result } = renderHookWithCioPlp(() => useCioPlp(), {
+      initialProps: { enableSpaNavigation: true, urlHelpers: { setUrl: customSetUrl } },
+    });
+
+    await waitFor(() => {
+      expect(mockConstructorIOClient?.search.getSearchResults).toHaveBeenCalledTimes(1);
+    });
+
+    act(() => {
+      result.current.filters.setFilter('color', 'red');
+    });
+
+    await waitFor(() => {
+      expect(customSetUrl).toHaveBeenCalledTimes(1);
       expect(mockConstructorIOClient?.search.getSearchResults).toHaveBeenCalledTimes(2);
     });
   });

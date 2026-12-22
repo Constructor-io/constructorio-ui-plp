@@ -8,7 +8,7 @@ import { transformResultItem } from '../../../src/utils/transformers';
 import SampleItem from '../../local_examples/item.json';
 import CioPlp from '../../../src/components/CioPlp';
 import { DEMO_API_KEY } from '../../../src/constants';
-import { cnstrcDataAttrs, setUrl, setUrlWithPushState } from '../../../src/utils';
+import { cnstrcDataAttrs, setUrl, setUrlWithPushState, shopifyDefaults } from '../../../src/utils';
 
 describe('Product Swatch Component', () => {
   const swatchList = [
@@ -220,6 +220,23 @@ describe('Product Swatch Component', () => {
       fireEvent.click(screen.getByTestId('cio-swatch-show-more'));
     };
 
+    // For SPA navigation with same-origin URLs
+    const clickShowMoreSameOrigin = (providerProps) => {
+      window.location = originalLocation;
+      const sameOriginSwatch = { ...swatchList[0], url: `${originalLocation.origin}/product/red` };
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(
+        <CioPlp apiKey={DEMO_API_KEY} {...providerProps}>
+          <ProductSwatch
+            swatchObject={{ ...productSwatchObject, selectedVariation: sameOriginSwatch }}
+          />
+        </CioPlp>,
+      );
+      fireEvent.click(screen.getByTestId('cio-swatch-show-more'));
+      consoleErrorSpy.mockRestore();
+    };
+
     it('does a full navigation to the swatch url by default', () => {
       clickShowMore({});
 
@@ -254,13 +271,42 @@ describe('Product Swatch Component', () => {
       expect(pushStateSpy).not.toHaveBeenCalled();
     });
 
-    it('calls a custom urlHelpers.setUrl over the pushState setUrl when enableSpaNavigation is true', () => {
-      const customSetUrl = jest.fn();
+    it('does not pushState via a custom urlHelpers.setUrl when enableSpaNavigation is true', () => {
+      const customSetUrl = jest.fn((url) => setUrlWithPushState(url));
 
-      clickShowMore({ enableSpaNavigation: true, urlHelpers: { setUrl: customSetUrl } });
+      clickShowMoreSameOrigin({ enableSpaNavigation: true, urlHelpers: { setUrl: customSetUrl } });
 
-      expect(customSetUrl).toHaveBeenCalledWith(productUrl);
+      expect(customSetUrl).not.toHaveBeenCalled();
       expect(pushStateSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not pushState with the Shopify defaults when enableSpaNavigation is true', () => {
+      clickShowMoreSameOrigin({ enableSpaNavigation: true, useShopifyDefaults: true });
+
+      expect(pushStateSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not pushState via a custom Shopify SPA setUrl when enableSpaNavigation is true', () => {
+      const customSetUrl = jest.fn((url) => shopifyDefaults.spaUrlHelpers.setUrl(url));
+
+      clickShowMoreSameOrigin({
+        enableSpaNavigation: true,
+        useShopifyDefaults: true,
+        urlHelpers: { setUrl: customSetUrl },
+      });
+
+      expect(customSetUrl).not.toHaveBeenCalled();
+      expect(pushStateSpy).not.toHaveBeenCalled();
+    });
+
+    it('calls the Shopify setUrl with the swatch url when only useShopifyDefaults is true', () => {
+      const shopifySetUrlSpy = jest.spyOn(shopifyDefaults.urlHelpers, 'setUrl');
+
+      clickShowMore({ useShopifyDefaults: true });
+
+      expect(shopifySetUrlSpy).toHaveBeenCalledWith(productUrl);
+      expect(pushStateSpy).not.toHaveBeenCalled();
+      shopifySetUrlSpy.mockRestore();
     });
 
     it('hands a custom onShowMoreSwatches callback the full-navigation setUrl when enableSpaNavigation is true', () => {
@@ -273,12 +319,24 @@ describe('Product Swatch Component', () => {
       expect(callbackSetUrl).not.toBe(setUrlWithPushState);
     });
 
-    it('hands a custom onShowMoreSwatches callback the custom urlHelpers.setUrl', () => {
+    it('hands a custom onShowMoreSwatches callback the full-navigation setUrl over a custom urlHelpers.setUrl when enableSpaNavigation is true', () => {
       const onShowMoreSwatches = jest.fn();
       const customSetUrl = jest.fn();
 
       clickShowMore({
         enableSpaNavigation: true,
+        urlHelpers: { setUrl: customSetUrl },
+        callbacks: { onShowMoreSwatches },
+      });
+
+      expect(onShowMoreSwatches.mock.calls[0][3]).toBe(setUrl);
+    });
+
+    it('hands a custom onShowMoreSwatches callback the custom urlHelpers.setUrl when enableSpaNavigation is false', () => {
+      const onShowMoreSwatches = jest.fn();
+      const customSetUrl = jest.fn();
+
+      clickShowMore({
         urlHelpers: { setUrl: customSetUrl },
         callbacks: { onShowMoreSwatches },
       });

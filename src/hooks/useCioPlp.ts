@@ -128,17 +128,15 @@ export default function useCioPlp(props: UseCioPlpProps = {}) {
     }
   }, [search.data, isSearchPage, browse.data, isBrowsePage]);
 
-  // When SPA navigation is enabled, refetch when the URL changes, but not on initial mount.
-  // Note: The hook call order matters here. useFirstRender() must be called before useHistoryLocation()
-  // to ensure that the initial render is correctly detected.
+  // With SPA navigation enabled, refetch on URL changes (skipped on mount).
   const { isFirstRender } = useFirstRender();
   const href = useHistoryLocation(!!contextValue.enableSpaNavigation);
   useEffect(() => {
     if (contextValue.enableSpaNavigation && !isFirstRender) {
       refetch();
     }
-    // refetch is intentionally omitted as it is recreated every render
-    // and we only want to trigger on URL changes, not on every render
+    // refetch is intentionally omitted in the dependency array
+    // as we only want to trigger on URL changes, not on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [href]);
 

@@ -3,12 +3,7 @@ import React from 'react';
 import { useCioPlpContext } from '../../hooks/useCioPlpContext';
 import { useOnShowMoreSwatches } from '../../hooks/callbacks';
 import { IncludeRenderProps, ProductSwatchObject, SwatchItem } from '../../types';
-import {
-  isHexColor,
-  cnstrcDataAttrs,
-  setUrl as hardRefreshSetUrl,
-  setUrlWithPushState,
-} from '../../utils';
+import { isHexColor, cnstrcDataAttrs, setUrl as hardRefreshSetUrl } from '../../utils';
 
 export type ProductSwatchRenderProps = ProductSwatchObject;
 
@@ -39,12 +34,13 @@ export default function ProductSwatch(props: ProductSwatchProps) {
   const {
     callbacks: { onSwatchClick, onShowMoreSwatches },
     urlHelpers: { setUrl: contextSetUrl },
+    enableSpaNavigation,
   } = context;
 
-  // "View more" is expected to navigate to a PDP
-  // so it should not be routed through the pushState setUrl if enableSpaNavigation is true.
-  // A user-provided setUrl is still respected.
-  const setUrl = contextSetUrl === setUrlWithPushState ? hardRefreshSetUrl : contextSetUrl;
+  // "View more" navigates to a PDP, not to a new PLP state.
+  // Enforce full page navigation for PDP when enableSpaNavigation is true.
+  // To navigate to the PDP differently, use the onShowMoreSwatches callback.
+  const setUrl = enableSpaNavigation ? hardRefreshSetUrl : contextSetUrl;
 
   const showMoreClickHandler = useOnShowMoreSwatches(
     selectedVariation,

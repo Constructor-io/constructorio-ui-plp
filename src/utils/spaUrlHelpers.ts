@@ -1,9 +1,27 @@
-// SPA navigation helper: update the URL without a full page reload
-// pushState throws a SecurityError for cross-origin URLs
-// Fallback to a full page navigation when the target origin differs or parsing fails
 import { EMITTED_EVENTS } from '../constants';
 
-// eslint-disable-next-line import/prefer-default-export
+/**
+ * Notify CioPlp that the URL has changed so it can re-render the grid if necessary.
+ * Use this if you are managing URL changes yourself instead of wrapping setUrlWithPushState.
+ * Note: This function must be called after the URL is updated so listeners read the new URL.
+ */
+export function notifyUrlChange(url?: string) {
+  if (typeof window === 'undefined') return;
+
+  // A custom event is used so host-app routers listening to popstate events don't trigger unexpected behavior.
+  // eg. A Back / Forward navigation initiated on the browser
+  window.dispatchEvent(
+    new CustomEvent(EMITTED_EVENTS.SPA_NAVIGATION, {
+      detail: { url: url ?? window.location.href },
+    }),
+  );
+}
+
+/**
+ * SPA navigation helper: update the URL without a full page reload
+ * pushState throws a SecurityError for cross-origin URLs
+ * Fallback to a full page navigation when the target origin differs or parsing fails
+ */
 export function setUrlWithPushState(newUrlWithEncodedState: string) {
   if (typeof window === 'undefined') return;
 
@@ -28,10 +46,5 @@ export function setUrlWithPushState(newUrlWithEncodedState: string) {
     return;
   }
 
-  // Note: dispatchEvent must be called after pushState so listeners read the updated URL.
-  // A custom event is used so host-app routers listening to popstate events don't trigger unexpected behavior.
-  // eg. treating it as a Back / Forward navigation
-  window.dispatchEvent(
-    new CustomEvent(EMITTED_EVENTS.SPA_NAVIGATION, { detail: { url: newUrlWithEncodedState } }),
-  );
+  notifyUrlChange(newUrlWithEncodedState);
 }
