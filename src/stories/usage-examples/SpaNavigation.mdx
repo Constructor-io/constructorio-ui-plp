@@ -14,6 +14,7 @@ Every facet selection, sort change, and page change computes a new URL and passe
   and the PLP refetches results in place, with no page reload.
 
 ---
+
 ### Which setup do I need?
 
 | #                                  | Use case                                          | Props                                                              |
@@ -26,6 +27,10 @@ Every facet selection, sort change, and page change computes a new URL and passe
 | [3b](#3b-with-custom-url-handling) | Shopify, hard refresh, with custom URL handling   | `useShopifyDefaults` + `urlHelpers.setUrl`                         |
 | [4a](#4a-built-in)                 | Shopify, SPA navigation                           | `useShopifyDefaults` + `enableSpaNavigation`                       |
 | [4b](#4b-with-custom-url-handling) | Shopify, SPA navigation, with custom URL handling | `useShopifyDefaults` + `enableSpaNavigation` + `urlHelpers.setUrl` |
+
+**Migrating from the [SPA Navigation (Legacy) guide](./?path=/docs/usage-examples-spa-navigation-legacy--documentation):** 
+- Remove the `key` used to remount `<CioPlp />`, any custom `popstate` listeners, follow case 2a (or 4a on Shopify).
+- If you are using a custom `setUrl`, follow case 2b (or 4b on Shopify).
 
 ### How is `setUrl` resolved
 
@@ -179,6 +184,9 @@ export function PlpPage() {
 
 > If you skip both, the URL may change but the PLP will not fetch new results. See [How the library detects URL changes](#how-the-library-detects-url-changes).
 
+> Your custom `setUrl` is not used for ProductSwatch "View more" navigation, which does a full page navigation to the product page.
+> To customize it, see [ProductSwatch "View more" navigation](#productswatch-view-more-navigation).
+
 ---
 
 ## 3. Shopify with hard refresh
@@ -285,14 +293,100 @@ import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
 />;
 ```
 
+> Your custom `setUrl` is not used for ProductSwatch "View more" navigation, which does a full page navigation to the product page.
+> To customize it, see [ProductSwatch "View more" navigation](#productswatch-view-more-navigation).
+
 ---
+## Additional Notes
 
-## Notes & gotchas
+### ProductSwatch "View more" navigation
 
-- **Swatch "View more" always does a full page navigation when `enableSpaNavigation` is set**, because it
-  goes to a product page rather than a new PLP state. To navigate differently, use the `callbacks.onShowMoreSwatches` callback.
-- **Redirects are not affected by `enableSpaNavigation`.** By default they use `window.location.replace(url)`.
-  To redirect through your router, set `callbacks.onRedirect`:
+When `enableSpaNavigation` is set, "View more" navigation ignores the the custom `setUrl` you have passed to `urlHelpers`,
+and uses the default `utils.setUrl` (full page navigation) instead.
+This means any custom logic you have implemeneted in `urlHelpers.setUrl` will be lost for navigation via "View more".
+
+To control how "View more" navigates, set `callbacks.onShowMoreSwatches`. When it is set, the library does not
+navigate at all: your callback decides what happens.
+
+**Example 1: run your own logic, then keep the full page navigation**
+
+Same setup as [2b, Option 1](#2b-with-custom-url-handling).
+
+```tsx
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
+
+<CioPlp
+  apiKey='YOUR_API_KEY'
+  enableSpaNavigation
+  urlHelpers={{
+    setUrl: (url) => {
+      // Your own logic
+      trackPlpNavigation(url);
+
+      utils.setUrlWithPushState(url);
+    },
+  }}
+  callbacks={{
+    onShowMoreSwatches: (event, selectedSwatch, hiddenSwatches, setUrl) => {
+      if (!selectedSwatch?.url) return;
+
+      // Your own logic
+      trackPlpNavigation(selectedSwatch.url);
+
+      // `setUrl` is the default full page navigation here, not your urlHelpers.setUrl
+      setUrl(selectedSwatch.url);
+    },
+  }}
+/>;
+```
+
+**Example 2: navigate to the product page with your own router**
+
+Same setup as [2b, Option 2](#2b-with-custom-url-handling).
+
+```tsx
+import React, { useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
+
+export function PlpPage() {
+  const navigate = useNavigate();
+
+  const setUrl = useCallback(
+    (url: string) => {
+      const next = new URL(url, window.location.origin);
+      navigate({ pathname: next.pathname, search: next.search, hash: next.hash });
+
+      // Must run after the URL has been updated
+      utils.notifyUrlChange();
+    },
+    [navigate],
+  );
+
+  const onShowMoreSwatches = useCallback(
+    (event, selectedSwatch) => {
+      if (!selectedSwatch?.url) return;
+
+      const next = new URL(selectedSwatch.url, window.location.origin);
+      navigate({ pathname: next.pathname, search: next.search, hash: next.hash });
+    },
+    [navigate],
+  );
+
+  return (
+    <CioPlp
+      apiKey='YOUR_API_KEY'
+      enableSpaNavigation
+      urlHelpers={{ setUrl }}
+      callbacks={{ onShowMoreSwatches }}
+    />
+  );
+}
+```
+
+### Redirects with SPA
+Redirects are not affected by `enableSpaNavigation`. By default, redirect uses `window.location.replace(url)`.
+To redirect through your router, set `callbacks.onRedirect`:
 
   ```tsx
   <CioPlp
@@ -301,13 +395,3 @@ import { CioPlp, utils } from '@constructor-io/constructorio-ui-plp';
     callbacks={{ onRedirect: (url) => navigate(url) }}
   />
   ```
-
-- **`getUrl` must return an absolute URL** (like `window.location.href`), because the library parses it with `new URL(url)`.
-- **`notifyUrlChange()` must run after the URL changes.** The PLP reads the new state from the current URL when it is notified.
-- **The JavaScript bundle does not expose `utils`.** Cases 1a, 2a, 3a and 4a work with the bundle as is. For the "b" cases
-  with the bundle, implement the navigation yourself (eg. `history.pushState`, plus the `/collections` rewrite on Shopify) and
-  dispatch the `cio.ui-plp.spaNavigation` event afterwards, as shown in [How the library detects URL changes](#how-the-library-detects-url-changes).
-
-- **Migrating from the [SPA Navigation (Legacy) guide](./?path=/docs/usage-examples-spa-navigation-legacy--documentation):** remove the `key` you used
-  to remount `<CioPlp />` and any custom `popstate` listeners, and set `enableSpaNavigation` instead.
-  If you kept a custom `setUrl` for your router, follow case 2b (or 4b on Shopify).
