@@ -68,6 +68,18 @@ const meta = {
         },
       },
     },
+    enableSpaNavigation: {
+      description:
+        'When enabled, facet, sort and pagination changes update the URL with history.pushState instead of a full page reload, and the PLP fetches new results on URL changes (including browser Back / Forward). Combine with useShopifyDefaults and/or a custom urlHelpers.setUrl as described in the "SPA Navigation" usage guide.',
+      table: {
+        type: {
+          summary: 'boolean',
+        },
+        defaultValue: {
+          summary: 'false',
+        },
+      },
+    },
     useShopifyDefaults: {
       description:
         'When enabled, applies Shopify default configurations for callbacks and URL helpers. This includes onAddToCart (adds to Shopify cart), onProductCardClick (navigates to product page), and setUrl (handles Shopify collection URLs). For the bundled version, also provides a default selector: #cio-plp-ui-container.',

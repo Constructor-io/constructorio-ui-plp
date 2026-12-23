@@ -1,8 +1,12 @@
 import type { Callbacks, UrlHelpers, Item, Variation } from '../types';
+import { setUrlWithPushState } from './spaUrlHelpers';
+
+const toShopifyCollectionUrl = (url: string) => url.replace('/group_id', '/collections');
 
 export interface ShopifyDefaults {
   selector: string;
   urlHelpers: Pick<UrlHelpers, 'setUrl'>;
+  spaUrlHelpers: Pick<UrlHelpers, 'setUrl'>;
   callbacks: Pick<Callbacks, 'onAddToCart' | 'onProductCardClick'>;
 }
 
@@ -11,11 +15,17 @@ export const shopifyDefaults: ShopifyDefaults = {
   selector: '#cio-plp-ui-container',
   urlHelpers: {
     setUrl(url: string) {
-      const modifiedUrl = url.replace('/group_id', '/collections');
+      const modifiedUrl = toShopifyCollectionUrl(url);
 
       if (typeof window !== 'undefined') {
         window.location.href = modifiedUrl;
       }
+    },
+  },
+  // Used when both useShopifyDefaults and enableSpaNavigation are set
+  spaUrlHelpers: {
+    setUrl(url: string) {
+      setUrlWithPushState(toShopifyCollectionUrl(url));
     },
   },
   callbacks: {

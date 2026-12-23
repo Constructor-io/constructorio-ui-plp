@@ -17,6 +17,8 @@ import useBrowseResults, { UseBrowseResultsProps } from './useBrowseResults';
 import useGroups from './useGroups';
 import { GroupsProps } from '../components/Groups';
 import useRequestConfigs from './useRequestConfigs';
+import useHistoryLocation from './useHistoryLocation';
+import useFirstRender from './useFirstRender';
 import { PaginationProps } from '../components/Pagination';
 
 export interface UseCioPlpHook extends PlpContextValue {}
@@ -125,6 +127,18 @@ export default function useCioPlp(props: UseCioPlpProps = {}) {
       setGroups(browse.data.response.groups);
     }
   }, [search.data, isSearchPage, browse.data, isBrowsePage]);
+
+  // With SPA navigation enabled, refetch on URL changes (skipped on mount).
+  const { isFirstRender } = useFirstRender();
+  const href = useHistoryLocation(!!contextValue.enableSpaNavigation);
+  useEffect(() => {
+    if (contextValue.enableSpaNavigation && !isFirstRender) {
+      refetch();
+    }
+    // refetch is intentionally omitted in the dependency array
+    // as we only want to trigger on URL changes, not on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [href]);
 
   const filters = useFilter({ facets, ...filterConfigs });
   const sort = useSort({ sortOptions, ...sortConfigs });

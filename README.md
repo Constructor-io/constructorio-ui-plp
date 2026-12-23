@@ -78,6 +78,16 @@ CioPlp({
 
 **Note:** Any custom `callbacks` or `urlHelpers` you provide will override the Shopify defaults.
 
+### 🔀 SPA Navigation
+
+By default, facet, sort and pagination changes trigger a full page navigation. Pass `enableSpaNavigation` to update the URL with `history.pushState` and refetch results in place instead:
+
+```jsx
+<CioPlp apiKey='your-api-key' enableSpaNavigation />
+```
+
+It can be combined with `useShopifyDefaults` and with a custom `urlHelpers.setUrl`. See the "Usage Examples / SPA Navigation" page in Storybook for every combination.
+
 ## Custom Styling
 
 ### Library Defaults

@@ -1,5 +1,8 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import useCioPlpProvider from '../../../src/hooks/useCioPlpProvider';
+import { setUrl } from '../../../src/utils/urlHelpers';
+import { setUrlWithPushState } from '../../../src/utils/spaUrlHelpers';
+import { shopifyDefaults } from '../../../src/utils/shopifyDefaults';
 
 describe('Testing Hook: useCioPlpProvider', () => {
   it('Should return client when custom client is provided', () => {
@@ -144,6 +147,62 @@ describe('Testing Hook: useCioPlpProvider', () => {
 
       // Verify custom urlHelper is set (not Shopify default)
       expect(urlHelpers.setUrl).toBe(customSetUrl);
+    });
+  });
+
+  describe('SPA navigation flag', () => {
+    const renderProvider = (initialProps) =>
+      renderHook((props) => useCioPlpProvider({ apiKey: 'test-key', ...props }), { initialProps });
+
+    test('Should default enableSpaNavigation to false and use hard-refresh setUrl', () => {
+      const { result } = renderProvider({});
+
+      expect(result.current.enableSpaNavigation).toBe(false);
+      expect(result.current.urlHelpers.setUrl).toBe(setUrl);
+    });
+
+    test('Should use setUrlWithPushState when enableSpaNavigation is true', () => {
+      const { result } = renderProvider({ enableSpaNavigation: true });
+
+      expect(result.current.enableSpaNavigation).toBe(true);
+      expect(result.current.urlHelpers.setUrl).toBe(setUrlWithPushState);
+    });
+
+    test('Should use a custom urlHelpers.setUrl over the pushState setUrl', () => {
+      const customSetUrl = jest.fn();
+      const { result } = renderProvider({
+        enableSpaNavigation: true,
+        urlHelpers: { setUrl: customSetUrl },
+      });
+
+      expect(result.current.urlHelpers.setUrl).toBe(customSetUrl);
+    });
+
+    test('Should use the Shopify SPA setUrl when enableSpaNavigation and useShopifyDefaults are both set', () => {
+      const { result } = renderProvider({ enableSpaNavigation: true, useShopifyDefaults: true });
+
+      expect(result.current.urlHelpers.setUrl).toBe(shopifyDefaults.spaUrlHelpers.setUrl);
+    });
+
+    test('Should keep the pushState setUrl when a custom urlHelpers omits setUrl', () => {
+      const customGetUrl = jest.fn();
+      const { result } = renderProvider({
+        enableSpaNavigation: true,
+        urlHelpers: { getUrl: customGetUrl },
+      });
+
+      expect(result.current.urlHelpers.setUrl).toBe(setUrlWithPushState);
+      expect(result.current.urlHelpers.getUrl).toBe(customGetUrl);
+    });
+
+    test('Should update the context when the parameter changes between renders', () => {
+      const { result, rerender } = renderProvider({ enableSpaNavigation: false });
+      expect(result.current.urlHelpers.setUrl).toBe(setUrl);
+
+      rerender({ enableSpaNavigation: true });
+
+      expect(result.current.enableSpaNavigation).toBe(true);
+      expect(result.current.urlHelpers.setUrl).toBe(setUrlWithPushState);
     });
   });
 });
