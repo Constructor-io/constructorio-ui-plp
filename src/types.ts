@@ -26,6 +26,7 @@ import type {
   ComponentOverrideProps,
   FilterOptionData,
   FilterOptionOverride,
+  SpinnerOverrides,
 } from '@constructor-io/constructorio-ui-components';
 
 /**
@@ -649,4 +650,9 @@ export type GroupsOverrides = ComponentOverrideProps<GroupsRenderProps> & {
 export interface PlpComponentOverrides {
   filterGroup?: FilterGroupOverrides;
   groups?: GroupsOverrides;
+  /**
+   * Overrides for the loading `Spinner` rendered by `CioPlpGrid` while a request is in
+   * flight. The legacy `CioPlpGrid` `spinner` prop takes precedence when passed.
+   */
+  spinner?: SpinnerOverrides;
 }

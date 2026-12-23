@@ -166,6 +166,23 @@ Available override slots:
 
 See the [Groups component documentation](./?path=/docs/components-groups--code-examples#component-overrides) for interactive examples.
 
+### `spinner`
+
+Override slot for the loading spinner that `CioPlpGrid` shows while a request is in flight. It receives the props `CioPlpGrid` passes to the `Spinner` (`SpinnerProps`):
+
+| Property | Type                   | Description                                                    |
+| -------- | ---------------------- | -------------------------------------------------------------- |
+| size     | `'sm' \| 'md' \| 'lg'` | Spinner size. `CioPlpGrid` passes `'lg'`                       |
+| label    | `string`               | Accessible name of the default spinner (Default: `'Loading…'`) |
+
+Available override slots:
+
+| Slot        | Description                                                                   |
+| ----------- | ----------------------------------------------------------------------------- |
+| `reactNode` | Replaces the spinner. Rendered inside the centered `.cio-plp-loading` wrapper |
+
+The `spinner` prop of `CioPlpGrid` takes precedence over this override when both are passed, and replaces the `.cio-plp-loading` wrapper as well.
+
 ## UrlHelpers
 
 URL Helpers are used for managing the URL and request state. These functions define how this library modifies and parses the URL.
