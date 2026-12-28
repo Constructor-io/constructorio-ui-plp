@@ -8,6 +8,7 @@ import {
 } from '../../types';
 import useOptionsList from '../../hooks/useOptionsList';
 import { useCioPlpContext } from '../../hooks/useCioPlpContext';
+import useOptionalId from '../../hooks/useOptionalId';
 import { resolveVisualOption } from '../../utils';
 
 interface UseFilterOptionsListPropsBase {
@@ -77,6 +78,7 @@ export default function useFilterOptionsList(props: UseFilterOptionsListProps) {
   });
 
   const [selectedOptionMap, setSelectedOptionMap] = useState<Record<string, boolean>>({});
+  const listId = useOptionalId();
 
   /**
    * Each option filters independently: a click toggles exactly the clicked value, never the options
@@ -114,7 +116,10 @@ export default function useFilterOptionsList(props: UseFilterOptionsListProps) {
     setSelectedOptionMap(newSelectedOptionsMap);
   }, [facet]);
 
-  /** `facetOptions` as `FilterOptionData`. No ids: a label wraps its checkbox. */
+  /**
+   * `facetOptions` as `FilterOptionData`. Ids are built on React's `useId`, so they are unique per
+   * rendered list. Without `useId` (React < 18) options get no id: a label wraps its checkbox.
+   */
   const filterOptions: Array<FilterOptionData> = useMemo(() => {
     const toFilterOptionData = (option: PlpFacetOption): FilterOptionData => {
       const visual = isVisual
@@ -122,6 +127,8 @@ export default function useFilterOptionsList(props: UseFilterOptionsListProps) {
         : null;
 
       return {
+        // Values are unique within a facet. Encoded, so one can't add whitespace to the id
+        ...(listId && { id: `${listId}/${encodeURIComponent(option.value)}` }),
         optionValue: option.value,
         displayValue: option.displayName,
         displayCountValue: option.count?.toString(),
@@ -132,7 +139,7 @@ export default function useFilterOptionsList(props: UseFilterOptionsListProps) {
     };
 
     return facetOptions.map(toFilterOptionData);
-  }, [facetOptions, selectedOptionMap, isVisual, getVisualImageUrl, getVisualColorHex]);
+  }, [facetOptions, selectedOptionMap, isVisual, getVisualImageUrl, getVisualColorHex, listId]);
 
   return {
     // props

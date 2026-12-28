@@ -256,7 +256,14 @@ Every option is its own filter. Selecting a parent applies the parent's value on
 
 ### Rendering Filters More Than Once Per Page
 
-Filter options carry no DOM ids, so the same filters can render any number of times on a page, such as a desktop sidebar plus the mobile filters in `CioPlpGrid`, with no configuration.
+Option ids are generated with React's `useId`, so the same filters can render any number of times on a page, such as a desktop sidebar plus the mobile filters in `CioPlpGrid`, with no configuration. On React versions without `useId` (below 18), options render without ids.
+
+Generated ids are not stable, so don't target them from CSS, tests or scripts. Each filter group carries its facet name instead:
+
+```css
+.cio-filter-group[data-cio-facet-name='color'] input[value='Black'] {
+}
+```
 
 ## Render Props pattern
 

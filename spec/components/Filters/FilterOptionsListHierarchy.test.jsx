@@ -344,6 +344,35 @@ describe('FilterOptionsList - hierarchical options', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
 
+    it('Should give every option an id on React versions that have useId', () => {
+      const { container } = renderTwice();
+
+      container.querySelectorAll('.cio-filter-group input').forEach((input) => {
+        expect(input.id).not.toBe('');
+        expect(input.id).not.toMatch(/\s/);
+      });
+    });
+
+    it('Should point each expand toggle at the nested list it controls', () => {
+      const { container } = renderTwice();
+      const toggles = container.querySelectorAll('[aria-expanded="true"][aria-controls]');
+
+      expect(toggles.length).toBeGreaterThan(0);
+      toggles.forEach((toggle) => {
+        const nestedList = document.getElementById(toggle.getAttribute('aria-controls'));
+
+        expect(toggle.closest('li')).toContainElement(nestedList);
+      });
+    });
+
+    it('Should name the facet on its filter group', () => {
+      const { container } = renderTwice();
+
+      expect(
+        container.querySelector(`.cio-filter-group[data-cio-facet-name="${categoryFacet.name}"]`),
+      ).toBeInTheDocument();
+    });
+
     it('Should tick the option that was clicked, in the copy it was clicked in', () => {
       const { container } = renderTwice();
       const [, secondFilters] = container.querySelectorAll('.cio-filters');

@@ -99,7 +99,7 @@ export default function FilterGroup(props: FilterGroupProps) {
 
   return (
     <RenderPropsWrapper props={renderProps} override={componentOverrides?.reactNode}>
-      <li className='cio-filter-group'>
+      <li className='cio-filter-group' data-cio-facet-name={facet.name}>
         <RenderPropsWrapper props={renderProps} override={componentOverrides?.header?.reactNode}>
           <button className='cio-filter-header' type='button' onClick={toggleIsCollapsed}>
             {facet.displayName}
