@@ -8,12 +8,7 @@ import type {
   FilterGroupOverrides,
   FilterGroupRenderProps,
 } from '../../types';
-import {
-  isMultipleOrBucketedFacet,
-  isRangeFacet,
-  isSingleFacet,
-  shouldRenderVisualFacet,
-} from '../../utils';
+import { isOptionFacet, isRangeFacet, shouldRenderVisualFacet } from '../../utils';
 import FilterOptionsList from './FilterOptionsList';
 import FilterRangeSlider from './FilterRangeSlider';
 import { UseFilterReturn } from '../../hooks/useFilter';
@@ -45,6 +40,18 @@ export interface FilterGroupProps extends IncludeComponentOverrides<FilterGroupO
   getVisualColorHex?: (option: PlpFacetOption) => string | undefined;
   isVisualFilterFn?: (facet: PlpFacet) => boolean;
   perFacetConfigs?: Record<string, FacetConfig>;
+  /**
+   * Whether options that have nested options get a toggle collapsing their nested list. Collapses
+   * branches *within* this group, unrelated to `isCollapsedOverride` above, which collapses the group
+   * itself. Already resolved against `perFacetConfigs` by `useFilter`. Defaults to `true`. When
+   * `false`, branches are always expanded and `defaultHierarchyCollapsed` has no effect.
+   */
+  hierarchyCollapsible?: boolean;
+  /**
+   * Whether this group's nested option lists start collapsed. Initial state only. Already resolved
+   * against `perFacetConfigs` by `useFilter`, which defaults it to `true`.
+   */
+  defaultHierarchyCollapsed?: boolean;
 }
 
 export default function FilterGroup(props: FilterGroupProps) {
@@ -61,6 +68,8 @@ export default function FilterGroup(props: FilterGroupProps) {
     getVisualColorHex,
     isVisualFilterFn,
     perFacetConfigs,
+    hierarchyCollapsible,
+    defaultHierarchyCollapsed,
     componentOverrides: componentOverridesProp,
   } = props;
   const context = useCioPlpContext();
@@ -90,7 +99,7 @@ export default function FilterGroup(props: FilterGroupProps) {
 
   return (
     <RenderPropsWrapper props={renderProps} override={componentOverrides?.reactNode}>
-      <li className='cio-filter-group'>
+      <li className='cio-filter-group' data-cio-facet-name={facet.name}>
         <RenderPropsWrapper props={renderProps} override={componentOverrides?.header?.reactNode}>
           <button className='cio-filter-header' type='button' onClick={toggleIsCollapsed}>
             {facet.displayName}
@@ -98,7 +107,7 @@ export default function FilterGroup(props: FilterGroupProps) {
           </button>
         </RenderPropsWrapper>
 
-        {(isMultipleOrBucketedFacet(facet) || isSingleFacet(facet)) && (
+        {isOptionFacet(facet) && (
           <RenderPropsWrapper
             props={renderProps}
             override={componentOverrides?.optionsList?.reactNode}>
@@ -112,6 +121,9 @@ export default function FilterGroup(props: FilterGroupProps) {
               getVisualImageUrl={getVisualImageUrl}
               getVisualColorHex={getVisualColorHex}
               checkboxPosition={checkboxPosition}
+              hierarchyCollapsible={hierarchyCollapsible}
+              defaultHierarchyCollapsed={defaultHierarchyCollapsed}
+              filterOptionOverride={componentOverrides?.optionsList?.filterOption}
             />
           </RenderPropsWrapper>
         )}

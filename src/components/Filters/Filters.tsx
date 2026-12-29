@@ -31,6 +31,8 @@ export default function Filters(props: FiltersWithRenderProps) {
     isVisualFilterFn,
     perFacetConfigs,
     getIsCollapsed,
+    getHierarchyCollapsible,
+    getDefaultHierarchyCollapsed,
   } = useFilter(useFiltersProps);
 
   return (
@@ -47,6 +49,8 @@ export default function Filters(props: FiltersWithRenderProps) {
           isVisualFilterFn,
           perFacetConfigs,
           getIsCollapsed,
+          getHierarchyCollapsible,
+          getDefaultHierarchyCollapsed,
         })
       ) : (
         <div className='cio-filters'>
@@ -62,6 +66,8 @@ export default function Filters(props: FiltersWithRenderProps) {
               getVisualColorHex={getVisualColorHex}
               isVisualFilterFn={isVisualFilterFn}
               perFacetConfigs={perFacetConfigs}
+              hierarchyCollapsible={getHierarchyCollapsible(facet)}
+              defaultHierarchyCollapsed={getDefaultHierarchyCollapsed(facet)}
               isCollapsedOverride={getIsCollapsed(facet)}
               key={facet.name}
             />
